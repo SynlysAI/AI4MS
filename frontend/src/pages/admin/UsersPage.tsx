@@ -9,6 +9,7 @@ export default function UsersPage() {
   const [users, setUsers] = useState<UserInfo[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [keyword, setKeyword] = useState('')
 
   const [resetTarget, setResetTarget] = useState<UserInfo | null>(null)
   const [newPassword, setNewPassword] = useState('')
@@ -29,6 +30,14 @@ export default function UsersPage() {
   }
 
   useEffect(() => { fetchUsers() }, [])
+
+  /* 用户列表一次全量加载，搜索在前端按用户名、单位即时过滤（不区分大小写） */
+  const trimmedKeyword = keyword.trim().toLowerCase()
+  const filteredUsers = trimmedKeyword
+    ? users.filter((u) =>
+        (u.username ?? '').toLowerCase().includes(trimmedKeyword)
+        || (u.organization ?? '').toLowerCase().includes(trimmedKeyword))
+    : users
 
   const openResetDialog = (u: UserInfo) => {
     setResetTarget(u)
@@ -110,9 +119,22 @@ export default function UsersPage() {
               </Link>
             </div>
           </div>
-          <span className="text-[11px]" style={{ color: 'var(--text-muted)', opacity: 0.8 }}>
-            {!loading && `共 ${users.length} 个用户`}
-          </span>
+          <div className="flex items-center gap-4">
+            {/* 搜索 */}
+            <input
+              type="text"
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
+              placeholder="搜索用户名或单位"
+              className="w-56 rounded-lg px-3.5 py-2 text-xs focus:outline-none transition-all duration-200 placeholder:text-[var(--text-muted)] placeholder:opacity-70"
+              style={inputStyle}
+              onFocus={(e) => e.currentTarget.style.borderColor = 'var(--border-focus)'}
+              onBlur={(e) => e.currentTarget.style.borderColor = 'var(--border-input)'}
+            />
+            <span className="text-[11px] whitespace-nowrap" style={{ color: 'var(--text-muted)', opacity: 0.8 }}>
+              {!loading && (trimmedKeyword ? `${filteredUsers.length} / 共 ${users.length} 个用户` : `共 ${users.length} 个用户`)}
+            </span>
+          </div>
         </div>
 
         {/* 错误提示 */}
@@ -144,14 +166,14 @@ export default function UsersPage() {
                     </div>
                   </td>
                 </tr>
-              ) : users.length === 0 ? (
+              ) : filteredUsers.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="text-center py-16 text-xs" style={{ color: 'var(--text-muted)' }}>
-                    暂无用户
+                    {trimmedKeyword ? '没有匹配的用户' : '暂无用户'}
                   </td>
                 </tr>
               ) : (
-                users.map((u) => (
+                filteredUsers.map((u) => (
                   <tr key={u.user_id}
                       className="transition-colors duration-150"
                       style={{ borderBottom: `1px solid var(--border-subtle)`, color: 'var(--text-secondary)' }}
