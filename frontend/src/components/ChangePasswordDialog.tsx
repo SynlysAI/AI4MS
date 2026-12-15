@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { authApi } from '@/api/client'
 import { MIN_PASSWORD_LENGTH } from '@/lib/utils'
@@ -59,15 +60,18 @@ export default function ChangePasswordDialog({ open, onClose }: Props) {
     }
   }
 
-  return (
+  /* 顶栏带 backdrop-filter，会成为 fixed 定位的容器，因此弹窗通过 Portal 挂到 body 上全屏居中 */
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm px-4"
+          className="fixed inset-0 z-50 overflow-y-auto bg-black/40 backdrop-blur-sm"
           onClick={onClose}>
+          {/* 遮罩层可滚动：窗口比弹窗矮时上下留出边距并允许滚动，避免内容被裁掉 */}
+          <div className="min-h-full flex items-center justify-center px-4">
           <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="w-full max-w-[400px] rounded-2xl p-8 shadow-2xl transition-colors duration-300"
+            className="w-full max-w-[400px] my-4 rounded-2xl p-8 shadow-2xl transition-colors duration-300"
             style={{ background: 'var(--bg-surface-elevated)', border: `1px solid var(--border-default)` }}
             onClick={(e) => e.stopPropagation()}>
             <h3 className="text-base font-light tracking-[2px] mb-6 transition-colors duration-300"
@@ -140,8 +144,10 @@ export default function ChangePasswordDialog({ open, onClose }: Props) {
               </div>
             )}
           </motion.div>
+          </div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   )
 }
