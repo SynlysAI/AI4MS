@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from app.core.auth import require_admin
 from app.infra.repositories import UserRepository, InviteCodeRepository
 from app.models.identity import UserRole
+from app.services.auth_service import reset_password
 
 router = APIRouter()
 
@@ -17,6 +18,11 @@ class CreateInviteRequest(BaseModel):
     role: UserRole = "user"
     max_uses: int = 10
     expires_hours: int = 72
+
+
+class ResetPasswordRequest(BaseModel):
+    """管理员重置用户密码请求体。"""
+    password: str
 
 
 class ApiResponse(BaseModel):
@@ -59,6 +65,23 @@ async def update_user_status(
         raise HTTPException(status_code=400, detail="不允许禁用管理员")
     UserRepository.update_status(user_id, new_status)
     return ApiResponse(message="状态已更新")
+
+
+@router.patch("/users/{user_id}/password")
+async def reset_user_password(
+    user_id: str,
+    req: ResetPasswordRequest,
+    admin: dict = Depends(require_admin),
+):
+    """重置指定用户的密码（仅管理员）。"""
+    user = UserRepository.find_by_user_id(user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    try:
+        reset_password(user, req.password)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return ApiResponse(message="密码已重置")
 
 
 # ── 邀请码管理 ──

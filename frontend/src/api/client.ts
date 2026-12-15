@@ -124,6 +124,9 @@ export const authApi = {
   }) => apiClient.post('/auth/register', params) as Promise<ApiResponse<LoginData>>,
 
   me: () => apiClient.get('/auth/me') as Promise<ApiResponse<MeData>>,
+
+  changePassword: (params: { old_password: string; new_password: string }) =>
+    apiClient.post('/auth/change-password', params),
 }
 
 /* ── Admin API ── */
@@ -134,6 +137,9 @@ export const adminApi = {
 
   updateUserStatus: (userId: string, status: 'active' | 'disabled') =>
     apiClient.patch(`/admin/users/${userId}/status`, { status }),
+
+  resetUserPassword: (userId: string, password: string) =>
+    apiClient.patch(`/admin/users/${userId}/password`, { password }),
 
   listInviteCodes: () =>
     apiClient.get('/admin/invite-codes') as Promise<ApiResponse<InviteCode[]>>,

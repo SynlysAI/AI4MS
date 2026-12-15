@@ -1,12 +1,15 @@
 import { useState, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
+import { isAutoCreatedUser } from '@/lib/utils'
+import ChangePasswordDialog from '@/components/ChangePasswordDialog'
 
 /** 右上角用户头像与下拉菜单。 */
 export default function UserNav() {
   const { user, isAdmin, logout } = useAuth()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
+  const [pwdOpen, setPwdOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
 
   const initial = user?.username?.charAt(0).toUpperCase() ?? '?'
@@ -128,6 +131,23 @@ export default function UserNav() {
                 <div className="mx-3 my-1" style={{ borderTop: `1px solid var(--border-subtle)` }} />
               </>
             )}
+            {user && !isAutoCreatedUser(user) && (
+              <button
+                onClick={() => { setPwdOpen(true); setOpen(false) }}
+                className="w-full text-left px-4 py-2.5 text-xs transition-colors duration-150"
+                style={{ color: 'var(--text-secondary)' }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.background = 'var(--bg-hover)'
+                  e.currentTarget.style.color = 'var(--text-primary)'
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = 'transparent'
+                  e.currentTarget.style.color = 'var(--text-secondary)'
+                }}
+              >
+                修改密码
+              </button>
+            )}
             <button
               onClick={handleLogout}
               className="w-full text-left px-4 py-2.5 text-xs transition-colors duration-150"
@@ -144,6 +164,9 @@ export default function UserNav() {
           </div>
         </div>
       )}
+
+      {/* 修改密码弹窗 */}
+      <ChangePasswordDialog open={pwdOpen} onClose={() => setPwdOpen(false)} />
     </div>
   )
 }

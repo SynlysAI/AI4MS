@@ -74,6 +74,23 @@ class UserRepository:
         )
 
     @staticmethod
+    def update_password(user_id: str, password_hash: str) -> int:
+        """更新指定用户的密码哈希。
+
+        Args:
+            user_id: 用户唯一 ID。
+            password_hash: 新的密码哈希。
+
+        Returns:
+            匹配到的文档数量（0 表示用户不存在）。
+        """
+        result = UserRepository.get_collection().update_one(
+            {"user_id": user_id},
+            {"$set": {"password_hash": password_hash, "updated_at": datetime.now(UTC)}},
+        )
+        return result.matched_count
+
+    @staticmethod
     def list_all() -> list[dict]:
         return list(UserRepository.get_collection().find().sort("created_at", -1))
 

@@ -10,6 +10,11 @@ from app.infra.repositories import UserRepository, InviteCodeRepository
 from app.core.auth import generate_access_token
 from app.models.identity import UserRole
 
+# Plane 自动创建的临时账号所带的单位名称；这类账号只通过 Plane 使用，没有可用的密码。
+AUTO_CREATED_ORGANIZATION = "Plane 自动创建"
+# 新密码的最小长度。
+MIN_PASSWORD_LENGTH = 6
+
 
 def _hash_password(password: str) -> str:
     """PBKDF2-SHA256 密码哈希。
@@ -46,6 +51,70 @@ def _verify_password(password: str, stored_hash: str) -> bool:
         return hmac.compare_digest(dk, expected)
     except (ValueError, TypeError):
         return False
+
+
+def is_auto_created(user: dict) -> bool:
+    """判断用户是否为 Plane 自动创建的临时账号。
+
+    Args:
+        user: 用户文档。
+
+    Returns:
+        是 Plane 临时账号返回 True。
+    """
+    return user.get("organization") == AUTO_CREATED_ORGANIZATION
+
+
+def _validate_password(password: str) -> None:
+    """校验新密码是否合规。
+
+    Args:
+        password: 明文密码。
+
+    Raises:
+        ValueError: 密码长度不足。
+    """
+    if len(password) < MIN_PASSWORD_LENGTH:
+        raise ValueError(f"密码长度不能少于 {MIN_PASSWORD_LENGTH} 位")
+
+
+def reset_password(user: dict, password: str) -> None:
+    """管理员重置指定用户的密码。
+
+    Args:
+        user: 被重置的用户文档。
+        password: 新的明文密码。
+
+    Raises:
+        ValueError: 目标为管理员或 Plane 临时账号，或密码不合规。
+    """
+    if user["role"] == "admin":
+        raise ValueError("不允许重置管理员密码")
+    if is_auto_created(user):
+        raise ValueError("Plane 自动创建的账号通过 Plane 使用，不支持重置密码")
+    _validate_password(password)
+    UserRepository.update_password(user["user_id"], _hash_password(password))
+
+
+def change_password(user: dict, old_password: str, new_password: str) -> None:
+    """用户修改自己的密码，需验证原密码。
+
+    Args:
+        user: 当前登录的用户文档。
+        old_password: 原密码。
+        new_password: 新的明文密码。
+
+    Raises:
+        ValueError: 原密码错误、账号不支持修改，或新密码不合规。
+    """
+    if not _verify_password(old_password, user["password_hash"]):
+        raise ValueError("原密码错误")
+    if is_auto_created(user):
+        raise ValueError("Plane 自动创建的账号通过 Plane 使用，不支持修改密码")
+    _validate_password(new_password)
+    if old_password == new_password:
+        raise ValueError("新密码不能与原密码相同")
+    UserRepository.update_password(user["user_id"], _hash_password(new_password))
 
 
 def register(invite_code: str, username: str, password: str,

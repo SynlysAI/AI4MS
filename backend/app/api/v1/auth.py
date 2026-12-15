@@ -3,9 +3,9 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
-from app.core.auth import require_authenticated, get_current_user_optional
+from app.core.auth import require_authenticated, get_current_user, get_current_user_optional
 from app.core.config import settings
-from app.services.auth_service import login, register
+from app.services.auth_service import login, register, change_password
 
 router = APIRouter()
 
@@ -14,6 +14,12 @@ class LoginRequest(BaseModel):
     """登录请求体。"""
     username: str
     password: str
+
+
+class ChangePasswordRequest(BaseModel):
+    """修改密码请求体。"""
+    old_password: str
+    new_password: str
 
 
 class RegisterRequest(BaseModel):
@@ -47,6 +53,19 @@ async def register_endpoint(req: RegisterRequest):
     try:
         result = register(req.invite_code, req.username, req.password, req.organization)
         return AuthResponse(data=result)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/change-password")
+async def change_password_endpoint(
+    req: ChangePasswordRequest,
+    user: dict = Depends(get_current_user),
+):
+    """修改当前登录用户的密码。"""
+    try:
+        change_password(user, req.old_password, req.new_password)
+        return AuthResponse(data={})
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 

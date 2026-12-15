@@ -1,14 +1,20 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { motion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
 import { adminApi, type UserInfo } from '@/api/client'
-import { formatDate } from '@/lib/utils'
+import { formatDate, generateRandomPassword, isAutoCreatedUser, MIN_PASSWORD_LENGTH } from '@/lib/utils'
 
-/** 用户管理页 — 表格列表 + 启用/禁用操作。 */
+/** 用户管理页 — 表格列表 + 启用/禁用 + 重置密码操作。 */
 export default function UsersPage() {
   const [users, setUsers] = useState<UserInfo[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+
+  const [resetTarget, setResetTarget] = useState<UserInfo | null>(null)
+  const [newPassword, setNewPassword] = useState('')
+  const [resetting, setResetting] = useState(false)
+  const [resetError, setResetError] = useState('')
+  const [resetDone, setResetDone] = useState(false)
 
   const fetchUsers = async () => {
     try {
@@ -23,6 +29,37 @@ export default function UsersPage() {
   }
 
   useEffect(() => { fetchUsers() }, [])
+
+  const openResetDialog = (u: UserInfo) => {
+    setResetTarget(u)
+    setNewPassword('')
+    setResetError('')
+    setResetting(false)
+    setResetDone(false)
+  }
+
+  const handleReset = async () => {
+    if (!resetTarget) return
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      setResetError(`密码长度不能少于 ${MIN_PASSWORD_LENGTH} 位`)
+      return
+    }
+    setResetError('')
+    setResetting(true)
+    try {
+      await adminApi.resetUserPassword(resetTarget.user_id, newPassword)
+      setResetDone(true)
+    } catch (err: any) {
+      const detail = err?.response?.data?.detail
+      setResetError(typeof detail === 'string' ? detail : '重置失败，请重试')
+    } finally {
+      setResetting(false)
+    }
+  }
+
+  const inputStyle = {
+    background: 'var(--bg-input)', border: `1px solid var(--border-input)`, color: 'var(--text-primary)',
+  } as React.CSSProperties
 
   const toggleStatus = async (userId: string, current: string) => {
     const newStatus = current === 'active' ? 'disabled' : 'active'
@@ -143,18 +180,33 @@ export default function UsersPage() {
                       {u.created_at ? formatDate(u.created_at) : '—'}
                     </Td>
                     <Td>
-                      {u.role !== 'admin' ? (
+                      {u.role === 'admin' ? (
+                        <span className="text-xs" style={{ color: 'var(--text-muted)', opacity: 0.5 }}>—</span>
+                      ) : isAutoCreatedUser(u) ? (
+                        /* Plane 自动创建的账号没有可用密码，只通过 Plane 使用，不提供重置 */
+                        <span className="text-xs" title="Plane 自动创建的账号通过 Plane 使用，无需密码"
+                              style={{ color: 'var(--text-muted)', opacity: 0.5 }}>—</span>
+                      ) : (
+                        <button
+                          onClick={() => openResetDialog(u)}
+                          className="text-xs tracking-wide transition-colors duration-200"
+                          style={{ color: 'var(--accent-blue-text)' }}
+                          onMouseEnter={(e) => e.currentTarget.style.opacity = '0.8'}
+                          onMouseLeave={(e) => e.currentTarget.style.opacity = '1'}
+                        >
+                          重置密码
+                        </button>
+                      )}
+                      {u.role !== 'admin' && (
                         <button
                           onClick={() => toggleStatus(u.user_id, u.status)}
-                          className="text-xs tracking-wide transition-colors duration-200"
+                          className="ml-4 text-xs tracking-wide transition-colors duration-200"
                           style={{ color: u.status === 'active' ? 'var(--danger)' : 'var(--success)' }}
                           onMouseEnter={(e) => e.currentTarget.style.opacity = '0.8'}
                           onMouseLeave={(e) => e.currentTarget.style.opacity = '1'}
                         >
                           {u.status === 'active' ? '禁用' : '启用'}
                         </button>
-                      ) : (
-                        <span className="text-xs" style={{ color: 'var(--text-muted)', opacity: 0.5 }}>—</span>
                       )}
                     </Td>
                   </tr>
@@ -164,6 +216,86 @@ export default function UsersPage() {
           </table>
         </div>
       </motion.div>
+
+      {/* 重置密码弹窗 */}
+      <AnimatePresence>
+        {resetTarget && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm px-4"
+            onClick={() => setResetTarget(null)}>
+            <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="w-full max-w-[400px] rounded-2xl p-8 shadow-2xl transition-colors duration-300"
+              style={{ background: 'var(--bg-surface-elevated)', border: `1px solid var(--border-default)` }}
+              onClick={(e) => e.stopPropagation()}>
+              <h3 className="text-base font-light tracking-[2px] mb-6 transition-colors duration-300"
+                  style={{ color: 'var(--text-primary)' }}>重置密码</h3>
+
+              {resetDone ? (
+                <div className="space-y-4">
+                  <div className="rounded-xl p-4"
+                       style={{ background: 'rgba(16,185,129,0.04)', border: '1px solid rgba(16,185,129,0.12)' }}>
+                    <div className="text-[10px] mb-1.5 tracking-wide" style={{ color: 'var(--text-muted)' }}>
+                      「{resetTarget.username}」的新密码（请复制并线下告知用户）
+                    </div>
+                    <code className="text-sm break-all font-mono" style={{ color: 'var(--accent-green-text)' }}>{newPassword}</code>
+                  </div>
+                  <button onClick={() => setResetTarget(null)}
+                    className="w-full rounded-lg py-2.5 text-xs transition-colors duration-200"
+                    style={{ color: 'var(--text-secondary)', border: `1px solid var(--border-default)` }}
+                    onMouseEnter={(e) => e.currentTarget.style.background = 'var(--bg-hover)'}
+                    onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}>关闭</button>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                    正在为 <span style={{ color: 'var(--text-primary)' }}>{resetTarget.username}</span> 设置新密码
+                  </div>
+                  {/* 新密码：明文显示，便于直接复制后告知用户 */}
+                  <div>
+                    <label className="text-[10px] mb-1.5 block tracking-wide" style={{ color: 'var(--text-muted)' }}>新密码</label>
+                    <div className="flex gap-2">
+                      <input type="text" value={newPassword} autoComplete="off" spellCheck={false}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter' && !resetting) handleReset() }}
+                        placeholder={`至少 ${MIN_PASSWORD_LENGTH} 位`}
+                        className="flex-1 min-w-0 rounded-lg px-3.5 py-2.5 text-sm font-mono focus:outline-none transition-all duration-200"
+                        style={inputStyle} />
+                      <button onClick={() => { setNewPassword(generateRandomPassword()); setResetError('') }}
+                        className="shrink-0 rounded-lg px-3 py-2.5 text-xs transition-colors duration-200"
+                        style={{ color: 'var(--text-secondary)', border: `1px solid var(--border-default)` }}
+                        onMouseEnter={(e) => e.currentTarget.style.background = 'var(--bg-hover)'}
+                        onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}>随机生成</button>
+                    </div>
+                  </div>
+                  {resetError && (
+                    <div className="text-xs rounded-lg px-3 py-2"
+                         style={{ color: 'var(--danger)', background: 'var(--danger-bg)', border: `1px solid var(--danger-border)` }}>
+                      {resetError}
+                    </div>
+                  )}
+                  <div className="flex gap-3 pt-1">
+                    <button onClick={() => setResetTarget(null)}
+                      className="flex-1 rounded-lg py-2.5 text-xs transition-colors duration-200"
+                      style={{ color: 'var(--text-muted)', border: `1px solid var(--border-default)` }}
+                      onMouseEnter={(e) => e.currentTarget.style.background = 'var(--bg-hover)'}
+                      onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}>取消</button>
+                    <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
+                      onClick={handleReset} disabled={resetting}
+                      className="flex-1 rounded-lg py-2.5 text-xs text-white tracking-wide transition-all duration-200
+                                 disabled:opacity-50 disabled:cursor-not-allowed"
+                      style={{ background: 'rgba(139,92,246,0.20)', border: '1px solid rgba(139,92,246,0.25)' }}
+                      onMouseEnter={(e) => { if (!resetting) e.currentTarget.style.background = 'rgba(139,92,246,0.28)' }}
+                      onMouseLeave={(e) => { if (!resetting) e.currentTarget.style.background = 'rgba(139,92,246,0.20)' }}>
+                      {resetting ? '重置中...' : '确认重置'}
+                    </motion.button>
+                  </div>
+                </div>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }

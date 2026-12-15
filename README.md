@@ -195,6 +195,7 @@ python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 | POST | `/api/v1/auth/login` | 用户登录 |
 | POST | `/api/v1/auth/register` | 邀请码注册 |
 | GET | `/api/v1/auth/me` | 获取当前用户状态 |
+| POST | `/api/v1/auth/change-password` | 修改当前用户密码 |
 
 ### Admin（需 admin 角色）
 
@@ -202,6 +203,7 @@ python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 |------|------|------|
 | GET | `/api/v1/admin/users` | 用户列表 |
 | PATCH | `/api/v1/admin/users/{id}/status` | 启用/禁用用户 |
+| PATCH | `/api/v1/admin/users/{id}/password` | 重置用户密码（不支持管理员及 Plane 自动创建的账号） |
 | GET | `/api/v1/admin/invite-codes` | 邀请码列表 |
 | POST | `/api/v1/admin/invite-codes` | 创建邀请码 |
 | PATCH | `/api/v1/admin/invite-codes/{id}/disable` | 禁用邀请码 |
@@ -226,6 +228,7 @@ python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 - **密码哈希**：PBKDF2-SHA256，260,000 次迭代
 - **注册方式**：邀请码制（不开放公开注册）
 - **角色模型**：`admin` / `user`
+- **密码管理**：用户可在右上角头像菜单中「修改密码」（需验证原密码）；管理员可在「用户管理 → 用户列表」中重置普通用户密码，管理员账号及 Plane 自动创建的临时账号不支持重置
 
 ## License
 
