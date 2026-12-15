@@ -20,7 +20,7 @@ async def lifespan(app: FastAPI):
     close_mongo()
 
 
-APP_VERSION = "2.0.0"
+APP_VERSION = "2.1.0"
 app = FastAPI(title="AI4MS Portal", version=APP_VERSION, lifespan=lifespan)
 
 # CORS — 前后端同源时可关闭，保留配置用于开发分离部署
